@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Wi-Fi Card Generator</title>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
+  <style>
+    body {
+      font-family: "Poppins", system-ui, sans-serif;
+      background: linear-gradient(135deg, #c3e7f7, #e8f9f0);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px;
+    }
+    h1 {
+      font-size: 2.2em;
+      margin-bottom: 10px;
+      color: #0f3e5e;
+    }
+    p.subtitle {
+      color: #3a6f89;
+      margin-bottom: 30px;
+    }
+    .card {
+      background: white;
+      border-radius: 20px;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.15);
+      padding: 30px;
+      max-width: 480px;
+      width: 100%;
+    }
+    label {
+      font-weight: 500;
+      color: #0f3e5e;
+      display: block;
+      margin-bottom: 6px;
+    }
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      margin-bottom: 20px;
+      border-radius: 10px;
+      border: 1px solid #bcd0da;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    input:focus, select:focus {
+      border-color: #4da8da;
+    }
+    button {
+      background: linear-gradient(135deg, #4da8da, #0077b6);
+      color: white;
+      border: none;
+      padding: 12px 20px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: transform 0.15s, box-shadow 0.15s;
+      width: 100%;
+    }
+    button:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+    }
+    canvas {
+      display: block;
+      margin: 30px auto;
+      border-radius: 20px;
+      background: white;
+      padding: 20px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    }
+    footer {
+      margin-top: 40px;
+      color: #588baf;
+      font-size: 0.9em;
+    }
+  </style>
+</head>
+<body>
+  <h1>📶 Wi-Fi Card Generator</h1>
+  <p class="subtitle">Create a shareable Wi-Fi QR card — fast, pretty & printable!</p>
+
+  <div class="card">
+    <label>Network Name (SSID)</label>
+    <input type="text" id="ssid" placeholder="e.g. HomeNetwork" value="MyNetwork" />
+
+    <label>Password</label>
+    <input type="text" id="password" placeholder="e.g. MySecret123" value="MyPass123" />
+
+    <label>Security Type</label>
+    <select id="auth">
+      <option>WPA</option>
+      <option>WEP</option>
+      <option>nopass</option>
+    </select>
+
+    <label><input type="checkbox" id="hidden"> Hidden network</label>
+
+    <button id="generateBtn">✨ Generate Wi-Fi Card</button>
+  </div>
+
+  <canvas id="wifiCard" width="600" height="500"></canvas>
+  <button id="downloadBtn" style="display:none;">⬇️ Download Card as PNG</button>
+
+  <footer>Made with 💙 — Offline & Secure</footer>
+
+  <script>
+    const canvas = document.getElementById('wifiCard');
+    const ctx = canvas.getContext('2d');
+
+    function wifiPayload(ssid, password, auth, hidden) {
+      const t = auth === 'nopass' ? 'nopass' : auth;
+      const h = hidden ? 'true' : 'false';
+      const pwdSegment = (t === 'nopass') ? '' : `P:${password};`;
+      return `WIFI:T:${t};S:${ssid};${pwdSegment}H:${h};;`;
+    }
+
+    async function generateCard() {
+      const ssid = document.getElementById('ssid').value.trim();
+      const password = document.getElementById('password').value.trim();
+      const auth = document.getElementById('auth').value;
+      const hidden = document.getElementById('hidden').checked;
+
+      // Background
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#0f3e5e';
+      ctx.font = '28px Poppins';
+      ctx.fillText('Wi-Fi Access', 30, 50);
+
+      // Generate QR
+      const qrData = wifiPayload(ssid, password, auth, hidden);
+      const qrDataUrl = await QRCode.toDataURL(qrData, {
+        width: 250,
+        margin: 1,
+        color: { dark: "#0f3e5e", light: "#ffffff" }
+      });
+
+      const qrImg = new Image();
+      qrImg.onload = () => {
+        ctx.drawImage(qrImg, 30, 80);
+        ctx.fillStyle = '#0f3e5e';
+        ctx.font = '20px Poppins';
+        ctx.fillText(`SSID: ${ssid}`, 310, 120);
+        ctx.fillText(`Password: ${password || "(open)"}`, 310, 160);
+        ctx.fillText(`Security: ${auth}`, 310, 200);
+        ctx.fillText(`Hidden: ${hidden ? "Yes" : "No"}`, 310, 240);
+
+        ctx.fillStyle = '#588baf';
+        ctx.font = '16px Poppins';
+        wrapText(ctx, "📱 Scan this QR code to connect instantly.", 310, 300, 260, 22);
+
+        document.getElementById('downloadBtn').style.display = 'inline-block';
+      };
+      qrImg.src = qrDataUrl;
+    }
+
+    function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
+      const words = text.split(' ');
+      let line = '';
+      for (let n = 0; n < words.length; n++) {
+        const testLine = line + words[n] + ' ';
+        const metrics = ctx.measureText(testLine);
+        const testWidth = metrics.width;
+        if (testWidth > maxWidth && n > 0) {
+          ctx.fillText(line, x, y);
+          line = words[n] + ' ';
+          y += lineHeight;
+        } else {
+          line = testLine;
+        }
+      }
+      ctx.fillText(line, x, y);
+    }
+
+    document.getElementById('generateBtn').addEventListener('click', generateCard);
+
+    document.getElementById('downloadBtn').addEventListener('click', () => {
+      const link = document.createElement('a');
+      link.download = `wifi_card_${Date.now()}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    });
+
+    generateCard(); // Initial render
+  </script>
+</body>
+</html>
